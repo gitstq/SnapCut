@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SnapCut - Lightweight Web Video Editor</title>
+    <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- ========== HEADER / TOOLBAR ========== -->
+    <header id="toolbar" class="toolbar">
+        <!-- App branding -->
+        <div class="toolbar-brand">
+            <img src="assets/icon.svg" alt="SnapCut" class="toolbar-logo" width="28" height="28">
+            <span class="toolbar-title">SnapCut</span>
+        </div>
+
+        <!-- File operations -->
+        <div class="toolbar-group">
+            <button id="btn-import" class="btn btn-tool" title="Import Media (Ctrl+I)">
+                <span class="btn-icon">&#128194;</span>
+                <span class="btn-label">Import</span>
+            </button>
+            <button id="btn-save" class="btn btn-tool" title="Save Project (Ctrl+S)">
+                <span class="btn-icon">&#128190;</span>
+                <span class="btn-label">Save</span>
+            </button>
+            <button id="btn-load" class="btn btn-tool" title="Load Project">
+                <span class="btn-icon">&#128194;</span>
+                <span class="btn-label">Load</span>
+            </button>
+        </div>
+
+        <!-- Edit operations -->
+        <div class="toolbar-group">
+            <button id="btn-undo" class="btn btn-tool" title="Undo (Ctrl+Z)" disabled>
+                <span class="btn-icon">&#8630;</span>
+            </button>
+            <button id="btn-redo" class="btn btn-tool" title="Redo (Ctrl+Shift+Z)" disabled>
+                <span class="btn-icon">&#8631;</span>
+            </button>
+            <div class="toolbar-divider"></div>
+            <button id="btn-split" class="btn btn-tool" title="Split at Playhead (S)">
+                <span class="btn-icon">&#9986;</span>
+                <span class="btn-label">Split</span>
+            </button>
+            <button id="btn-delete" class="btn btn-tool btn-danger" title="Delete Selected (Delete)">
+                <span class="btn-icon">&#128465;</span>
+                <span class="btn-label">Delete</span>
+            </button>
+            <button id="btn-duplicate" class="btn btn-tool" title="Duplicate Selected (Ctrl+D)">
+                <span class="btn-icon">&#128203;</span>
+                <span class="btn-label">Duplicate</span>
+            </button>
+        </div>
+
+        <!-- View controls -->
+        <div class="toolbar-group">
+            <button id="btn-effects" class="btn btn-tool" title="Effects Panel">
+                <span class="btn-icon">&#127912;</span>
+                <span class="btn-label">Effects</span>
+            </button>
+            <button id="btn-export" class="btn btn-tool btn-accent" title="Export Video (Ctrl+E)">
+                <span class="btn-icon">&#127909;</span>
+                <span class="btn-label">Export</span>
+            </button>
+        </div>
+
+        <!-- Spacer to push right items -->
+        <div class="toolbar-spacer"></div>
+
+        <!-- Project info -->
+        <div class="toolbar-group toolbar-info">
+            <span id="project-name" class="project-name">Untitled Project</span>
+            <span id="autosave-indicator" class="autosave-indicator" title="Auto-saved"></span>
+        </div>
+    </header>
+
+    <!-- ========== MAIN CONTENT AREA ========== -->
+    <main id="main-content" class="main-content">
+
+        <!-- ===== PREVIEW AREA ===== -->
+        <section id="preview-section" class="preview-section">
+            <!-- Video preview canvas -->
+            <div id="preview-container" class="preview-container">
+                <canvas id="preview-canvas" class="preview-canvas"></canvas>
+                <!-- Hidden video element for source playback -->
+                <video id="source-video" class="source-video" preload="auto" crossorigin="anonymous"></video>
+                <!-- Drop zone overlay -->
+                <div id="drop-zone" class="drop-zone">
+                    <div class="drop-zone-content">
+                        <span class="drop-zone-icon">&#127909;</span>
+                        <p class="drop-zone-text">Drop video files here</p>
+                        <p class="drop-zone-subtext">or click Import to browse</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transport controls -->
+            <div id="transport-controls" class="transport-controls">
+                <button id="btn-skip-back" class="btn btn-transport" title="Skip to Start">
+                    <span class="btn-icon">&#9198;</span>
+                </button>
+                <button id="btn-step-back" class="btn btn-transport" title="Step Back Frame (Left Arrow)">
+                    <span class="btn-icon">&#9664;&#9664;</span>
+                </button>
+                <button id="btn-play-pause" class="btn btn-transport btn-play" title="Play/Pause (Space)">
+                    <span class="btn-icon" id="play-icon">&#9654;</span>
+                </button>
+                <button id="btn-step-forward" class="btn btn-transport" title="Step Forward Frame (Right Arrow)">
+                    <span class="btn-icon">&#9654;&#9654;</span>
+                </button>
+                <button id="btn-skip-end" class="btn btn-transport" title="Skip to End">
+                    <span class="btn-icon">&#9197;</span>
+                </button>
+
+                <!-- Timecode display -->
+                <div class="timecode-display">
+                    <span id="current-time" class="timecode">00:00:00.000</span>
+                    <span class="timecode-separator">/</span>
+                    <span id="duration" class="timecode">00:00:00.000</span>
+                </div>
+
+                <!-- Volume control -->
+                <div class="volume-control">
+                    <button id="btn-mute" class="btn btn-transport" title="Mute (M)">
+                        <span class="btn-icon" id="volume-icon">&#128266;</span>
+                    </button>
+                    <input type="range" id="volume-slider" class="slider volume-slider" min="0" max="1" step="0.01" value="1">
+                </div>
+
+                <!-- Speed control -->
+                <div class="speed-control">
+                    <label for="speed-select">Speed:</label>
+                    <select id="speed-select" class="select speed-select">
+                        <option value="0.25">0.25x</option>
+                        <option value="0.5">0.5x</option>
+                        <option value="0.75">0.75x</option>
+                        <option value="1" selected>1x</option>
+                        <option value="1.25">1.25x</option>
+                        <option value="1.5">1.5x</option>
+                        <option value="2">2x</option>
+                        <option value="3">3x</option>
+                        <option value="4">4x</option>
+                    </select>
+                </div>
+
+                <!-- Fullscreen -->
+                <button id="btn-fullscreen" class="btn btn-transport" title="Fullscreen (F)">
+                    <span class="btn-icon">&#9974;</span>
+                </button>
+            </div>
+
+            <!-- Seek bar -->
+            <div id="seek-bar-container" class="seek-bar-container">
+                <div id="seek-bar" class="seek-bar">
+                    <div id="seek-bar-progress" class="seek-bar-progress"></div>
+                    <div id="seek-bar-handle" class="seek-bar-handle"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== PROPERTIES PANEL (right sidebar) ===== -->
+        <aside id="properties-panel" class="properties-panel">
+            <!-- Tab navigation -->
+            <div class="panel-tabs">
+                <button class="panel-tab active" data-tab="clip">Clip</button>
+                <button class="panel-tab" data-tab="effects">Effects</button>
+                <button class="panel-tab" data-tab="text">Text</button>
+            </div>
+
+            <!-- Clip properties tab -->
+            <div id="tab-clip" class="panel-content active">
+                <div class="panel-section">
+                    <h3 class="panel-section-title">Clip Properties</h3>
+                    <div class="panel-field">
+                        <label>Name</label>
+                        <input type="text" id="clip-name" class="input" placeholder="Clip name">
+                    </div>
+                    <div class="panel-row">
+                        <div class="panel-field">
+                            <label>Start</label>
+                            <input type="text" id="clip-start" class="input input-timecode" readonly>
+                        </div>
+                        <div class="panel-field">
+                            <label>End</label>
+                            <input type="text" id="clip-end" class="input input-timecode" readonly>
+                        </div>
+                    </div>
+                    <div class="panel-field">
+                        <label>Duration</label>
+                        <input type="text" id="clip-duration" class="input input-timecode" readonly>
+                    </div>
+                </div>
+                <div class="panel-section" id="no-selection-hint">
+                    <p class="hint-text">Select a clip on the timeline to view its properties.</p>
+                </div>
+            </div>
+
+            <!-- Effects tab -->
+            <div id="tab-effects" class="panel-content">
+                <div class="panel-section">
+                    <h3 class="panel-section-title">Filters</h3>
+                    <div class="panel-field">
+                        <label>Brightness</label>
+                        <input type="range" id="filter-brightness" class="slider" min="0" max="200" value="100">
+                        <span class="slider-value" id="val-brightness">100%</span>
+                    </div>
+                    <div class="panel-field">
+                        <label>Contrast</label>
+                        <input type="range" id="filter-contrast" class="slider" min="0" max="200" value="100">
+                        <span class="slider-value" id="val-contrast">100%</span>
+                    </div>
+                    <div class="panel-field">
+                        <label>Saturation</label>
+                        <input type="range" id="filter-saturate" class="slider" min="0" max="200" value="100">
+                        <span class="slider-value" id="val-saturate">100%</span>
+                    </div>
+                    <div class="panel-field">
+                        <label>Hue Rotate</label>
+                        <input type="range" id="filter-hue" class="slider" min="0" max="360" value="0">
+                        <span class="slider-value" id="val-hue">0deg</span>
+                    </div>
+                    <div class="panel-field">
+                        <label>Blur</label>
+                        <input type="range" id="filter-blur" class="slider" min="0" max="20" value="0" step="0.5">
+                        <span class="slider-value" id="val-blur">0px</span>
+                    </div>
+                    <div class="panel-field">
+                        <label>Grayscale</label>
+                        <input type="range" id="filter-grayscale" class="slider" min="0" max="100" value="0">
+                        <span class="slider-value" id="val-grayscale">0%</span>
+                    </div>
+                    <div class="panel-field">
+                        <label>Sepia</label>
+                        <input type="range" id="filter-sepia" class="slider" min="0" max="100" value="0">
+                        <span class="slider-value" id="val-sepia">0%</span>
+                    </div>
+                    <button id="btn-reset-filters" class="btn btn-secondary btn-full">Reset Filters</button>
+                </div>
+
+                <div class="panel-section">
+                    <h3 class="panel-section-title">Transitions</h3>
+                    <div class="panel-field">
+                        <label>Transition In</label>
+                        <select id="transition-in" class="select">
+                            <option value="none">None</option>
+                            <option value="fade">Fade In</option>
+                        </select>
+                    </div>
+                    <div class="panel-field">
+                        <label>Duration (ms)</label>
+                        <input type="number" id="transition-in-duration" class="input" min="0" max="3000" value="500" step="100">
+                    </div>
+                    <div class="panel-field">
+                        <label>Transition Out</label>
+                        <select id="transition-out" class="select">
+                            <option value="none">None</option>
+                            <option value="fade">Fade Out</option>
+                        </select>
+                    </div>
+                    <div class="panel-field">
+                        <label>Duration (ms)</label>
+                        <input type="number" id="transition-out-duration" class="input" min="0" max="3000" value="500" step="100">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Text overlay tab -->
+            <div id="tab-text" class="panel-content">
+                <div class="panel-section">
+                    <h3 class="panel-section-title">Text Overlay</h3>
+                    <div class="panel-field">
+                        <label>Enable Text</label>
+                        <input type="checkbox" id="text-enabled" class="checkbox">
+                    </div>
+                    <div class="panel-field">
+                        <label>Text Content</label>
+                        <textarea id="text-content" class="input textarea" rows="3" placeholder="Enter text..."></textarea>
+                    </div>
+                    <div class="panel-row">
+                        <div class="panel-field">
+                            <label>Font Size</label>
+                            <input type="number" id="text-size" class="input" min="8" max="200" value="48">
+                        </div>
+                        <div class="panel-field">
+                            <label>Color</label>
+                            <input type="color" id="text-color" class="input input-color" value="#ffffff">
+                        </div>
+                    </div>
+                    <div class="panel-row">
+                        <div class="panel-field">
+                            <label>Font Family</label>
+                            <select id="text-font" class="select">
+                                <option value="Arial">Arial</option>
+                                <option value="Helvetica">Helvetica</option>
+                                <option value="Times New Roman">Times New Roman</option>
+                                <option value="Courier New">Courier New</option>
+                                <option value="Georgia">Georgia</option>
+                                <option value="Verdana">Verdana</option>
+                                <option value="Impact">Impact</option>
+                            </select>
+                        </div>
+                        <div class="panel-field">
+                            <label>Style</label>
+                            <select id="text-style" class="select">
+                                <option value="normal">Normal</option>
+                                <option value="bold">Bold</option>
+                                <option value="italic">Italic</option>
+                                <option value="bold italic">Bold Italic</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="panel-row">
+                        <div class="panel-field">
+                            <label>X Position</label>
+                            <input type="range" id="text-x" class="slider" min="0" max="100" value="50">
+                            <span class="slider-value" id="val-text-x">50%</span>
+                        </div>
+                        <div class="panel-field">
+                            <label>Y Position</label>
+                            <input type="range" id="text-y" class="slider" min="0" max="100" value="80">
+                            <span class="slider-value" id="val-text-y">80%</span>
+                        </div>
+                    </div>
+                    <div class="panel-field">
+                        <label>Background</label>
+                        <input type="checkbox" id="text-bg-enabled" class="checkbox">
+                    </div>
+                    <div class="panel-field" id="text-bg-color-field">
+                        <label>Background Color</label>
+                        <input type="color" id="text-bg-color" class="input input-color" value="#000000">
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- ========== TIMELINE AREA ========== -->
+    <section id="timeline-section" class="timeline-section">
+        <!-- Timeline toolbar -->
+        <div class="timeline-toolbar">
+            <div class="timeline-toolbar-left">
+                <button id="btn-zoom-in" class="btn btn-tool-sm" title="Zoom In (+)">
+                    <span>&#128269;+</span>
+                </button>
+                <button id="btn-zoom-out" class="btn btn-tool-sm" title="Zoom Out (-)">
+                    <span>&#128269;-</span>
+                </button>
+                <button id="btn-zoom-fit" class="btn btn-tool-sm" title="Fit to View">
+                    <span>&#9635;</span>
+                </button>
+                <button id="btn-snap-toggle" class="btn btn-tool-sm active" title="Snap to Grid (N)">
+                    <span>&#127389;</span>
+                </button>
+            </div>
+            <div class="timeline-toolbar-right">
+                <span id="timeline-timecode" class="timeline-timecode">00:00:00.000</span>
+            </div>
+        </div>
+
+        <!-- Timeline body -->
+        <div id="timeline-body" class="timeline-body">
+            <!-- Track headers -->
+            <div id="track-headers" class="track-headers">
+                <div class="track-header" data-track="video">
+                    <span class="track-icon">&#127909;</span>
+                    <span class="track-label">Video</span>
+                    <button class="btn btn-track-toggle" title="Toggle Track">&#128065;</button>
+                </div>
+                <div class="track-header" data-track="audio">
+                    <span class="track-icon">&#128264;</span>
+                    <span class="track-label">Audio</span>
+                    <button class="btn btn-track-toggle" title="Toggle Track">&#128065;</button>
+                </div>
+            </div>
+
+            <!-- Timeline scrollable area -->
+            <div id="timeline-scroll" class="timeline-scroll">
+                <!-- Timecode ruler -->
+                <div id="timecode-ruler" class="timecode-ruler">
+                    <canvas id="ruler-canvas" class="ruler-canvas"></canvas>
+                </div>
+
+                <!-- Tracks -->
+                <div id="tracks-container" class="tracks-container">
+                    <div id="track-video" class="track track-video" data-track-type="video">
+                        <div class="track-content" id="track-video-content">
+                            <!-- Clips will be rendered here dynamically -->
+                        </div>
+                    </div>
+                    <div id="track-audio" class="track track-audio" data-track-type="audio">
+                        <div class="track-content" id="track-audio-content">
+                            <!-- Audio clips rendered here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Playhead -->
+                <div id="playhead" class="playhead">
+                    <div class="playhead-handle"></div>
+                    <div class="playhead-line"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========== EXPORT MODAL ========== -->
+    <div id="export-modal" class="modal" style="display: none;">
+        <div class="modal-backdrop"></div>
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h2>Export Video</h2>
+                <button id="btn-export-close" class="btn btn-modal-close" title="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="panel-field">
+                    <label>Format</label>
+                    <select id="export-format" class="select">
+                        <option value="video/webm;codecs=vp8">WebM (VP8)</option>
+                        <option value="video/webm;codecs=vp9">WebM (VP9)</option>
+                        <option value="video/mp4">MP4 (if supported)</option>
+                        <option value="gif">GIF</option>
+                    </select>
+                </div>
+                <div class="panel-field">
+                    <label>Resolution</label>
+                    <select id="export-resolution" class="select">
+                        <option value="original">Original</option>
+                        <option value="1920x1080">1080p (1920x1080)</option>
+                        <option value="1280x720">720p (1280x720)</option>
+                        <option value="854x480">480p (854x480)</option>
+                    </select>
+                </div>
+                <div class="panel-field">
+                    <label>Quality / Bitrate</label>
+                    <select id="export-quality" class="select">
+                        <option value="2500000">Low (2.5 Mbps)</option>
+                        <option value="5000000" selected>Medium (5 Mbps)</option>
+                        <option value="8000000">High (8 Mbps)</option>
+                        <option value="16000000">Very High (16 Mbps)</option>
+                    </select>
+                </div>
+                <div class="panel-field">
+                    <label>Frame Rate</label>
+                    <select id="export-fps" class="select">
+                        <option value="24">24 fps</option>
+                        <option value="30" selected>30 fps</option>
+                        <option value="60">60 fps</option>
+                    </select>
+                </div>
+                <!-- Export progress -->
+                <div id="export-progress-container" class="export-progress-container" style="display: none;">
+                    <div class="progress-bar">
+                        <div id="export-progress-bar" class="progress-fill" style="width: 0%"></div>
+                    </div>
+                    <div class="progress-info">
+                        <span id="export-progress-text">0%</span>
+                        <span id="export-progress-time">Estimated: calculating...</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-cancel-export" class="btn btn-secondary">Cancel</button>
+                <button id="btn-start-export" class="btn btn-accent">Start Export</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== TOAST NOTIFICATIONS ========== -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- ========== HIDDEN FILE INPUTS ========== -->
+    <input type="file" id="file-input-media" accept="video/*,audio/*" multiple hidden>
+    <input type="file" id="file-input-project" accept=".snapcut,.json" hidden>
+
+    <!-- ========== SCRIPTS (ES Modules) ========== -->
+    <script type="module" src="js/storage.js"></script>
+    <script type="module" src="js/player.js"></script>
+    <script type="module" src="js/effects.js"></script>
+    <script type="module" src="js/editor.js"></script>
+    <script type="module" src="js/timeline.js"></script>
+    <script type="module" src="js/exporter.js"></script>
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
